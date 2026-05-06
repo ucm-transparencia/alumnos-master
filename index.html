@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estudiantes de Máster UCM 2025-2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ucm-green: #4A6741;
+      --ucm-green-dark: #2E4A2E;
+      --ucm-yellow: #C8A84B;
+      --ucm-light: #EAF0E8;
+      --bg: #f5f5f3;
+      --surface: #ffffff;
+      --surface-alt: #f0f2ef;
+      --text: #1a1a1a;
+      --text-muted: #666;
+      --border: rgba(0,0,0,0.1);
+      --radius: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1c19;
+        --surface: #242720;
+        --surface-alt: #2e302b;
+        --text: #e8ebe4;
+        --text-muted: #9aa395;
+        --border: rgba(255,255,255,0.1);
+        --ucm-light: #2e3a2b;
+      }
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; }
+
+    header {
+      background: var(--ucm-green-dark);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 1.5rem 2rem;
+      margin-bottom: 1.5rem;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; margin-bottom: 4px; }
+    header p  { font-size: 0.85rem; opacity: 0.75; }
+    .ucm-bar  { height: 4px; background: var(--ucm-yellow); border-radius: 2px; margin-top: 10px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      text-align: center;
+    }
+    .stat-card .label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; }
+    .stat-card .value.yellow { color: var(--ucm-yellow); }
+    .stat-card .value.green  { color: var(--ucm-green); }
+
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+      align-items: center;
+    }
+    .btn-group { display: flex; gap: 6px; align-items: center; }
+    .btn-group label { font-size: 12px; color: var(--text-muted); }
+
+    .btn {
+      font-size: 13px; padding: 6px 14px;
+      border-radius: 8px; cursor: pointer;
+      border: 0.5px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .btn:hover { background: var(--ucm-light); }
+    .btn.active { background: var(--ucm-green); color: #fff; border-color: var(--ucm-green); }
+
+    .legend { display: flex; gap: 16px; margin-bottom: 12px; font-size: 12px; color: var(--text-muted); }
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    .chart-wrapper { position: relative; width: 100%; }
+
+    /* Search */
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    .search-bar input {
+      flex: 1;
+      padding: 7px 12px;
+      border: 0.5px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .search-bar input:focus { border-color: var(--ucm-green); }
+
+    /* Table */
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: var(--ucm-green-dark); color: #fff;
+      padding: 10px 12px; text-align: center; font-weight: 600;
+      position: sticky; top: 0;
+    }
+    th.left { text-align: left; }
+    td { padding: 8px 12px; text-align: center; border-bottom: 0.5px solid var(--border); }
+    td.left { text-align: left; }
+    tr.subtotal td { background: var(--ucm-green) !important; color: #fff; font-weight: 700; }
+    tr.total-row td { background: var(--ucm-green-dark) !important; color: #fff; font-weight: 700; }
+    tr:not(.subtotal):not(.total-row):nth-child(even) td { background: var(--surface-alt); }
+
+    /* Pct bar in table */
+    .pct-bar-wrap { display: flex; align-items: center; gap: 6px; }
+    .pct-bar { height: 6px; border-radius: 3px; background: var(--ucm-yellow); min-width: 2px; }
+    .pct-val { font-size: 12px; white-space: nowrap; }
+
+    /* Donut */
+    .donut-row {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .donut-wrap { position: relative; width: 200px; height: 200px; flex-shrink: 0; }
+    .donut-label {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    .donut-label .big { font-size: 1.8rem; font-weight: 700; }
+    .donut-label .small { font-size: 12px; color: var(--text-muted); }
+    .donut-info { flex: 1; min-width: 200px; }
+    .donut-info p { font-size: 14px; line-height: 1.8; color: var(--text-muted); }
+    .donut-info strong { color: var(--text); }
+
+    footer {
+      text-align: center; font-size: 12px;
+      color: var(--text-muted); margin-top: 2rem;
+      padding-top: 1rem; border-top: 0.5px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Estudiantes de Máster Universitario de la UCM por Centro y Sexo</h1>
+    <p>Curso 2025-2026 · Avance de datos 01/01/2026 · Área de Análisis – Centro de Inteligencia Institucional</p>
+    <div class="ucm-bar"></div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="label">Total matriculados</div>
+      <div class="value">7.882</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Mujeres</div>
+      <div class="value yellow">4.839</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Hombres</div>
+      <div class="value green">3.043</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">% Mujeres</div>
+      <div class="value">61,4%</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Nº de facultades</div>
+      <div class="value">26</div>
+    </div>
+  </div>
+
+  <!-- Donut chart -->
+  <div class="card">
+    <h2>Distribución global por sexo</h2>
+    <div class="donut-row">
+      <div class="donut-wrap">
+        <canvas id="donutChart" role="img" aria-label="Gráfico circular: 61% Mujeres, 39% Hombres">Mujeres 61%, Hombres 39%.</canvas>
+        <div class="donut-label">
+          <div class="big">61%</div>
+          <div class="small">Mujeres</div>
+        </div>
+      </div>
+      <div class="donut-info">
+        <p>De los <strong>7.882</strong> estudiantes de máster matriculados en la UCM en el curso 2025-2026, <strong>4.839 son mujeres</strong> (61,4%) y <strong>3.043 son hombres</strong> (38,6%).</p>
+        <br>
+        <p>La facultad con mayor proporción de mujeres es <strong>Psicología</strong> (76,4%), seguida de <strong>Medicina</strong> (74,9%) y <strong>Odontología</strong> (75,0%).</p>
+        <br>
+        <p>Las facultades con menor presencia femenina son <strong>Informática</strong> (22,2%), <strong>Geológicas</strong> (37,2%) y <strong>Matemáticas</strong> (38,3%).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar chart by faculty -->
+  <div class="card">
+    <h2>Estudiantes por facultad y sexo</h2>
+    <div class="controls">
+      <div class="btn-group">
+        <label>Vista</label>
+        <button class="btn active" id="btn-ambos"   onclick="setView('ambos')">Ambos</button>
+        <button class="btn"        id="btn-mujeres" onclick="setView('mujeres')">Mujeres</button>
+        <button class="btn"        id="btn-hombres" onclick="setView('hombres')">Hombres</button>
+      </div>
+      <div class="btn-group" style="margin-left:auto;">
+        <label>Orden</label>
+        <button class="btn active" id="btn-alfa"  onclick="setSort('alfa')">A-Z</button>
+        <button class="btn"        id="btn-total" onclick="setSort('total')">Mayor a menor</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#C8A84B;"></span>Mujeres</span>
+      <span><span class="legend-dot" style="background:#4A6741;"></span>Hombres</span>
+    </div>
+    <div class="chart-wrapper" style="height: 480px;">
+      <canvas id="barChart" role="img" aria-label="Gráfico de barras horizontales de estudiantes de máster UCM por facultad y sexo 2025-2026">
+        Datos por facultad: Educación 803 (547 M), Filología 709 (504 M), Políticas/Sociología 645 (343 M), Psicología 580 (443 M)...
+      </canvas>
+    </div>
+  </div>
+
+  <!-- % ranking chart -->
+  <div class="card">
+    <h2>Ranking de facultades por % de mujeres</h2>
+    <div class="chart-wrapper" style="height: 520px;">
+      <canvas id="pctChart" role="img" aria-label="Gráfico de barras horizontales con el porcentaje de mujeres por facultad">
+        Porcentajes de mujeres por facultad.
+      </canvas>
+    </div>
+  </div>
+
+  <!-- Data table -->
+  <div class="card">
+    <h2>Tabla de datos completa</h2>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Buscar centro..." oninput="filterTable()" />
+    </div>
+    <div class="table-wrapper">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th class="left" onclick="sortTable(0)" style="cursor:pointer;">Centro ↕</th>
+            <th onclick="sortTable(1)" style="cursor:pointer;">Total ↕</th>
+            <th>Mujeres</th>
+            <th>Hombres</th>
+            <th>% Mujeres</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    Fuente: Universidad Complutense de Madrid · Área de Análisis · Centro de Inteligencia Institucional · Avance de matrícula 01/01/2026
+  </footer>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────
+const facultades = [
+  { nombre: "Bellas Artes",                    m: 177, h: 60,  pct: 74.7 },
+  { nombre: "Biológicas",                      m: 300, h: 186, pct: 61.7 },
+  { nombre: "CC. de la Información",           m: 206, h: 124, pct: 62.4 },
+  { nombre: "Comercio y Turismo",              m: 116, h: 69,  pct: 62.7 },
+  { nombre: "Derecho",                         m: 281, h: 151, pct: 65.0 },
+  { nombre: "Documentación",                   m: 89,  h: 39,  pct: 69.5 },
+  { nombre: "Económicas y Empresariales",      m: 288, h: 270, pct: 51.6 },
+  { nombre: "Educación-C.F. Profesorado",      m: 547, h: 256, pct: 68.1 },
+  { nombre: "Enfermería/Fisioterapia/Podología",m: 34, h: 11,  pct: 75.6 },
+  { nombre: "Estudios Estadísticos",           m: 41,  h: 52,  pct: 44.1 },
+  { nombre: "Farmacia",                        m: 133, h: 53,  pct: 71.5 },
+  { nombre: "Filología",                       m: 504, h: 205, pct: 71.1 },
+  { nombre: "Filosofía",                       m: 78,  h: 81,  pct: 49.1 },
+  { nombre: "Físicas",                         m: 89,  h: 140, pct: 38.9 },
+  { nombre: "Geografía e Historia",            m: 314, h: 238, pct: 56.9 },
+  { nombre: "Geológicas",                      m: 45,  h: 76,  pct: 37.2 },
+  { nombre: "Informática",                     m: 39,  h: 137, pct: 22.2 },
+  { nombre: "Matemáticas",                     m: 54,  h: 87,  pct: 38.3 },
+  { nombre: "Medicina",                        m: 185, h: 62,  pct: 74.9 },
+  { nombre: "Odontología",                     m: 27,  h: 9,   pct: 75.0 },
+  { nombre: "Óptica y Optometría",             m: 57,  h: 21,  pct: 73.1 },
+  { nombre: "Políticas y Sociología",          m: 343, h: 302, pct: 53.2 },
+  { nombre: "Psicología",                      m: 443, h: 137, pct: 76.4 },
+  { nombre: "Químicas",                        m: 107, h: 102, pct: 51.2 },
+  { nombre: "Trabajo Social",                  m: 46,  h: 28,  pct: 62.2 },
+  { nombre: "Veterinaria",                     m: 60,  h: 29,  pct: 67.4 },
+];
+
+const adscritos = [
+  { nombre: "Cardenal Cisneros",                        m: 94,  h: 38, pct: 71.2 },
+  { nombre: "Don Bosco",                                m: 42,  h: 22, pct: 65.6 },
+  { nombre: "Instituto de Estudios Bursátiles",         m: 22,  h: 20, pct: 52.4 },
+  { nombre: "Instituto Superior de Derecho y Economía", m: 63,  h: 35, pct: 64.3 },
+];
+const otros = [
+  { nombre: "Inst. Universitario Ortega y Gasset", m: 15, h: 3, pct: 83.3 },
+];
+
+// ── DONUT CHART ───────────────────────────────────────────────────────
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Mujeres', 'Hombres'],
+    datasets: [{
+      data: [4839, 3043],
+      backgroundColor: ['#C8A84B', '#4A6741'],
+      borderWidth: 0,
+      hoverOffset: 8,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => `${ctx.label}: ${ctx.raw.toLocaleString('es-ES')} (${((ctx.raw/7882)*100).toFixed(1)}%)`
+        }
+      }
+    }
+  }
+});
+
+// ── BAR CHART ─────────────────────────────────────────────────────────
+let currentView = 'ambos';
+let currentSort = 'alfa';
+
+function getSortedFac() {
+  const arr = [...facultades];
+  if (currentSort === 'total') arr.sort((a, b) => (b.m + b.h) - (a.m + a.h));
+  else arr.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return arr;
+}
+
+function buildBarDatasets(arr) {
+  const ds = [];
+  if (currentView !== 'hombres') ds.push({ label: 'Mujeres', data: arr.map(d => d.m), backgroundColor: '#C8A84B', borderRadius: 3, borderSkipped: false });
+  if (currentView !== 'mujeres') ds.push({ label: 'Hombres', data: arr.map(d => d.h), backgroundColor: '#4A6741', borderRadius: 3, borderSkipped: false });
+  return ds;
+}
+
+let sortedFac = getSortedFac();
+
+const barChart = new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: { labels: sortedFac.map(d => d.nombre), datasets: buildBarDatasets(sortedFac) },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString('es-ES')}` }
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(128,128,128,0.12)' }, ticks: { color: '#888', font: { size: 11 } } },
+      y: { grid: { display: false }, ticks: { color: '#888', font: { size: 11 } } }
+    },
+    animation: { duration: 350, easing: 'easeInOutQuart' }
+  }
+});
+
+function setView(v) {
+  currentView = v;
+  sortedFac = getSortedFac();
+  barChart.data.labels = sortedFac.map(d => d.nombre);
+  barChart.data.datasets = buildBarDatasets(sortedFac);
+  barChart.update();
+  ['ambos','mujeres','hombres'].forEach(id => {
+    document.getElementById('btn-' + id).className = 'btn' + (id === v ? ' active' : '');
+  });
+}
+
+function setSort(s) {
+  currentSort = s;
+  sortedFac = getSortedFac();
+  barChart.data.labels = sortedFac.map(d => d.nombre);
+  barChart.data.datasets = buildBarDatasets(sortedFac);
+  barChart.update();
+  ['alfa','total'].forEach(id => {
+    document.getElementById('btn-' + id).className = 'btn' + (id === s ? ' active' : '');
+  });
+}
+
+// ── PCT RANKING CHART ─────────────────────────────────────────────────
+const pctSorted = [...facultades].sort((a, b) => b.pct - a.pct);
+const pctColors = pctSorted.map(d => d.pct >= 61.4 ? '#C8A84B' : '#4A6741');
+
+new Chart(document.getElementById('pctChart'), {
+  type: 'bar',
+  data: {
+    labels: pctSorted.map(d => d.nombre),
+    datasets: [{
+      label: '% Mujeres',
+      data: pctSorted.map(d => d.pct),
+      backgroundColor: pctColors,
+      borderRadius: 3,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: ctx => `% Mujeres: ${ctx.raw}%` }
+      }
+    },
+    scales: {
+      x: {
+        min: 0, max: 100,
+        grid: { color: 'rgba(128,128,128,0.12)' },
+        ticks: { color: '#888', font: { size: 11 }, callback: v => v + '%' }
+      },
+      y: { grid: { display: false }, ticks: { color: '#888', font: { size: 11 } } }
+    },
+    animation: { duration: 350 }
+  }
+});
+
+// ── DATA TABLE ────────────────────────────────────────────────────────
+const allRows = [
+  { centro: "FACULTADES", total: 7528, m: 4603, pct: 61.1, tipo: "subtotal" },
+  ...facultades.map(d => ({ centro: d.nombre, total: d.m + d.h, m: d.m, pct: d.pct, tipo: "fac" })),
+  { centro: "CENTROS ADSCRITOS", total: 336, m: 221, pct: 65.8, tipo: "subtotal" },
+  ...adscritos.map(d => ({ centro: d.nombre, total: d.m + d.h, m: d.m, pct: d.pct, tipo: "ads" })),
+  { centro: "OTROS CENTROS", total: 18, m: 15, pct: 83.3, tipo: "subtotal" },
+  ...otros.map(d => ({ centro: d.nombre, total: d.m + d.h, m: d.m, pct: d.pct, tipo: "otros" })),
+];
+
+function renderTable(rows) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = rows.map(r => {
+    const h = r.total - r.m;
+    const cls = r.tipo === 'subtotal' ? ' class="subtotal"' : '';
+    const barW = Math.round(r.pct);
+    const pctCell = r.tipo === 'subtotal'
+      ? `${r.pct.toFixed(1)}%`
+      : `<div class="pct-bar-wrap"><div class="pct-bar" style="width:${barW}px;"></div><span class="pct-val">${r.pct.toFixed(1)}%</span></div>`;
+    return `<tr${cls}>
+      <td class="left">${r.centro}</td>
+      <td>${r.total.toLocaleString('es-ES')}</td>
+      <td>${r.m.toLocaleString('es-ES')}</td>
+      <td>${h.toLocaleString('es-ES')}</td>
+      <td>${pctCell}</td>
+    </tr>`;
+  }).join('') +
+  `<tr class="total-row">
+    <td class="left">TOTAL</td>
+    <td>7.882</td><td>4.839</td><td>3.043</td><td>61,4%</td>
+  </tr>`;
+}
+
+renderTable(allRows);
+
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = allRows.filter(r => r.centro.toLowerCase().includes(q));
+  renderTable(filtered);
+}
+
+let sortDir = {};
+function sortTable(col) {
+  sortDir[col] = !sortDir[col];
+  const sorted = [...allRows].sort((a, b) => {
+    const va = col === 0 ? a.centro : a.total;
+    const vb = col === 0 ? b.centro : b.total;
+    if (typeof va === 'string') return sortDir[col] ? va.localeCompare(vb, 'es') : vb.localeCompare(va, 'es');
+    return sortDir[col] ? va - vb : vb - va;
+  });
+  renderTable(sorted);
+}
+</script>
+</body>
+</html>
